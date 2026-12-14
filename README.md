@@ -27,7 +27,7 @@ A third-person 3D adventure prototype about a wandering consciousness that can i
 | Mouse wheel | Zoom the camera |
 | Esc | Pause / resume |
 
-A standard browser gamepad is also supported through the Game Gamepad API. Touch controls are enabled when the game is hosted in a compatible Pillowfort environment.
+A standard browser gamepad is also supported through the Gamepad API. Touch controls are enabled when the game is hosted in a compatible Pillowfort environment.
 
 ## Run locally
 
@@ -86,6 +86,16 @@ The repository includes `scripts/build_models.py` and `scripts/build_sfx.py` as 
 
 Review `LICENSES.txt` and `assets/fonts/OFL.txt` before redistributing or modifying bundled third-party components and assets. The presence of third-party license notices does not mean every game asset is covered by one single license.
 
-## Project status
+## Import and publish the game
 
-This repository contains the first playable vertical slice. The online build and captured gameplay screenshots will be added after the complete game archive has been imported and the GitHub Pages publishing source has been enabled.
+The repository includes an import-and-deploy workflow. After enabling GitHub Pages (Settings → Pages → Build and deployment → Source → **GitHub Actions**), upload the original `vessel-echoes-of-wild-*.zip` archive to the repository root using **Add file → Upload files** and commit it to `main`.
+
+The workflow will safely extract the source code and assets, remove the uploaded ZIP from the repository, deploy the browser game to GitHub Pages, and attempt to capture real browser screenshots for this README.
+
+Expected game URL after a successful deployment:
+
+[Play VESSEL online](https://saaeiddev.github.io/Vessel-Echoes-of-the-Wild-/)
+
+## Licensing notes
+
+Third-party components and assets may have separate terms. Check `LICENSES.txt` and the bundled font license before redistributing the project.
