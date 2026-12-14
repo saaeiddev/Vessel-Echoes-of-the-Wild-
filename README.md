@@ -84,18 +84,13 @@ The repository includes `scripts/build_models.py` and `scripts/build_sfx.py` as 
 
 ## Licensing
 
-Review `LICENSES.txt` and `assets/fonts/OFL.txt` before redistributing or modifying bundled third-party components and assets. The presence of third-party license notices does not mean every game asset is covered by one single license.
-
+Third-party components and assets may have separate terms. Review `LICENSES.txt` and `assets/fonts/OFL.txt` before redistributing or modifying bundled third-party components and assets.
 ## Import and publish the game
 
-The repository includes an import-and-deploy workflow. After enabling GitHub Pages (Settings → Pages → Build and deployment → Source → **GitHub Actions**), upload the original `vessel-echoes-of-wild-*.zip` archive to the repository root using **Add file → Upload files** and commit it to `main`.
+The repository includes an import-and-deploy workflow. First, enable GitHub Pages in **Settings → Pages → Build and deployment → Source → GitHub Actions**. Then upload the original `vessel-echoes-of-wild-*.zip` archive to the repository root using **Add file → Upload files** and commit it to `main`.
 
 The workflow will safely extract the source code and assets, remove the uploaded ZIP from the repository, deploy the browser game to GitHub Pages, and attempt to capture real browser screenshots for this README.
 
 Expected game URL after a successful deployment:
 
 [Play VESSEL online](https://saaeiddev.github.io/Vessel-Echoes-of-the-Wild-/)
-
-## Licensing notes
-
-Third-party components and assets may have separate terms. Check `LICENSES.txt` and the bundled font license before redistributing the project.
