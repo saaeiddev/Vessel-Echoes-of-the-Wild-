@@ -6,6 +6,7 @@ on:
       - main
     paths:
       - "vessel-echoes-of-wild*.zip"
+      - ".github/workflows/import-and-deploy.yml"
 
 permissions:
   contents: write
@@ -29,6 +30,9 @@ jobs:
           import zipfile
 
           archives = sorted(Path(".").glob("vessel-echoes-of-wild*.zip"))
+          if len(archives) == 0:
+              print("No new archive found; using the game files already imported into the repository.")
+              raise SystemExit(0)
           if len(archives) != 1:
               raise SystemExit(f"Expected exactly one vessel-echoes-of-wild*.zip archive; found {len(archives)}.")
 
@@ -101,6 +105,8 @@ jobs:
 
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
+        with:
+          enablement: true
 
       - name: Upload static game files
         uses: actions/upload-pages-artifact@v4
