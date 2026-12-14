@@ -1,0 +1,197 @@
+name: Import Vessel archive and publish game
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "vessel-echoes-of-wild*.zip"
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+jobs:
+  import:
+    name: Import source archive
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+
+      - name: Safely extract the game archive
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path, PurePosixPath
+          import shutil
+          import zipfile
+
+          archives = sorted(Path(".").glob("vessel-echoes-of-wild*.zip"))
+          if len(archives) != 1:
+              raise SystemExit(f"Expected exactly one vessel-echoes-of-wild*.zip archive; found {len(archives)}.")
+
+          archive = archives[0]
+          staging = Path("/tmp/vessel-source")
+          if staging.exists():
+              shutil.rmtree(staging)
+          staging.mkdir(parents=True)
+
+          with zipfile.ZipFile(archive) as zf:
+              entries = [item for item in zf.infolist() if not item.is_dir()]
+              total_size = sum(item.file_size for item in entries)
+              if total_size > 100 * 1024 * 1024:
+                  raise SystemExit("Archive expands beyond the 100 MiB safety limit.")
+
+              for item in entries:
+                  relative = PurePosixPath(item.filename)
+                  if relative.is_absolute() or ".." in relative.parts:
+                      raise SystemExit(f"Unsafe archive path: {item.filename}")
+                  if not relative.parts or relative.parts[0] in {".git", ".github"}:
+                      continue
+                  if relative.as_posix() == "README.md":
+                      continue
+
+                  target = staging.joinpath(*relative.parts)
+                  target.parent.mkdir(parents=True, exist_ok=True)
+                  with zf.open(item) as source, target.open("wb") as destination:
+                      shutil.copyfileobj(source, destination)
+
+          if not (staging / "index.html").is_file() or not (staging / "dist/bundle.js").is_file():
+              raise SystemExit("Archive is missing index.html or dist/bundle.js; nothing was imported.")
+
+          for source in staging.rglob("*"):
+              if source.is_file():
+                  relative = source.relative_to(staging)
+                  target = Path(".").joinpath(*relative.parts)
+                  target.parent.mkdir(parents=True, exist_ok=True)
+                  shutil.copy2(source, target)
+
+          archive.unlink()
+          print("Game source, assets, and browser bundle were extracted successfully.")
+          PY
+
+      - name: Commit imported source and assets
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "No import changes to commit."
+          else
+            git commit -m "chore: import Vessel game source and assets"
+            git push
+          fi
+
+  deploy:
+    name: Deploy browser game to GitHub Pages
+    needs: import
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    outputs:
+      page_url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Check out imported game
+        uses: actions/checkout@v6
+        with:
+          ref: main
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload static game files
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: "."
+
+      - name: Deploy site
+        id: deployment
+        uses: actions/deploy-pages@v4
+
+  capture:
+    name: Capture game screenshots
+    needs: deploy
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    permissions:
+      contents: write
+    steps:
+      - name: Check out deployed game
+        uses: actions/checkout@v6
+        with:
+          ref: main
+
+      - name: Install Playwright
+        run: |
+          mkdir -p /tmp/vessel-browser
+          cd /tmp/vessel-browser
+          npm init -y >/dev/null
+          npm install playwright
+          npx playwright install --with-deps chromium
+
+      - name: Capture menu and gameplay screenshots
+        env:
+          GAME_URL: ${{ needs.deploy.outputs.page_url }}
+        run: |
+          mkdir -p screenshots
+          NODE_PATH=/tmp/vessel-browser/node_modules node <<'JS'
+          const { chromium } = require("playwright");
+
+          (async () => {
+            const browser = await chromium.launch({
+              headless: true,
+              args: ["--no-sandbox", "--enable-webgl", "--ignore-gpu-blocklist", "--use-gl=angle", "--use-angle=swiftshader"]
+            });
+            try {
+              const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
+              const errors = [];
+              page.on("pageerror", error => errors.push(String(error)));
+              await page.goto(process.env.GAME_URL, { waitUntil: "domcontentloaded", timeout: 120000 });
+              await page.waitForFunction(() => Boolean(window.game), { timeout: 120000 });
+              await page.waitForTimeout(7000);
+              await page.screenshot({ path: "screenshots/main-menu.png" });
+              await page.evaluate(() => window.game.teleportToStage(2));
+              await page.waitForTimeout(5000);
+              await page.screenshot({ path: "screenshots/gameplay-human-scout.png" });
+              if (errors.length) console.log("Browser page errors:", errors.join(" | "));
+            } finally {
+              await browser.close();
+            }
+          })().catch(error => { console.error(error); process.exit(1); });
+          JS
+
+      - name: Add screenshots to README
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          readme = Path("README.md")
+          text = readme.read_text(encoding="utf-8")
+          if "## Screenshots" not in text and Path("screenshots/main-menu.png").exists():
+              section = (
+                  "## Screenshots\n\n"
+                  "![VESSEL main menu](screenshots/main-menu.png)\n\n"
+                  "![Gameplay — Human Scout](screenshots/gameplay-human-scout.png)\n\n"
+              )
+              marker = "## Technology"
+              if marker in text:
+                  text = text.replace(marker, section + marker, 1)
+              else:
+                  text += "\n" + section
+              readme.write_text(text, encoding="utf-8")
+          PY
+
+      - name: Commit screenshots
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add screenshots README.md
+          if git diff --cached --quiet; then
+            echo "No screenshots were generated."
+          else
+            git commit -m "docs: add automated game screenshots"
+            git push
+          fi
