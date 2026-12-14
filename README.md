@@ -69,6 +69,12 @@ Use a modern desktop browser with WebGL enabled. The first load requires an inte
 └── LICENSES.txt            # Third-party license notices
 ```
 
+## Screenshots
+
+![VESSEL main menu](screenshots/main-menu.png)
+
+![Gameplay — Human Scout](screenshots/gameplay-human-scout.png)
+
 ## Technology
 
 - Three.js and WebGL for real-time 3D rendering.
