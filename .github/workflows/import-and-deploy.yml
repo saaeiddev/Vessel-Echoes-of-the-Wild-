@@ -150,7 +150,7 @@ jobs:
               const errors = [];
               page.on("pageerror", error => errors.push(String(error)));
               await page.goto(process.env.GAME_URL, { waitUntil: "domcontentloaded", timeout: 120000 });
-              await page.waitForFunction(() => Boolean(window.game), { timeout: 120000 });
+              await page.waitForFunction(() => Boolean(window.game), null, { timeout: 120000 });
               await page.waitForTimeout(7000);
               await page.screenshot({ path: "screenshots/main-menu.png" });
               await page.evaluate(() => window.game.teleportToStage(2));
